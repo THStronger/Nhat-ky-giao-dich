@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Scalping Journal Mobile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-950 text-gray-100 font-sans p-3 pb-16">
+    <div class="max-w-md mx-auto space-y-4">
+        
+        <!-- Header Mobile -->
+        <div class="flex justify-between items-center pt-2 pb-1 border-b border-gray-800">
+            <div>
+                <h1 class="text-lg font-black text-yellow-400 tracking-wide">SCALPING JOURNAL</h1>
+                <p class="text-[10px] text-gray-400">Nhật ký giao dịch MT5 Auto</p>
+            </div>
+            <div id="sync-status" class="px-2 py-0.5 bg-green-950 border border-green-600 text-green-400 text-[10px] rounded-full flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span> Online
+            </div>
+        </div>
+
+        <!-- Metrics Cards (2x2 Grid) -->
+        <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-gray-900 p-3 rounded-xl border border-gray-800">
+                <p class="text-gray-400 text-[10px] font-medium uppercase">Tổng số lệnh</p>
+                <p id="stat-total" class="text-xl font-bold text-white mt-0.5">0</p>
+            </div>
+            <div class="bg-gray-900 p-3 rounded-xl border border-gray-800">
+                <p class="text-gray-400 text-[10px] font-medium uppercase">Win Rate</p>
+                <p id="stat-winrate" class="text-xl font-bold text-green-400 mt-0.5">0%</p>
+            </div>
+            <div class="bg-gray-900 p-3 rounded-xl border border-gray-800">
+                <p class="text-gray-400 text-[10px] font-medium uppercase">R Lũy Kế</p>
+                <p id="stat-totalr" class="text-xl font-bold text-blue-400 mt-0.5">0 R</p>
+            </div>
+            <div class="bg-gray-900 p-3 rounded-xl border border-gray-800">
+                <p class="text-gray-400 text-[10px] font-medium uppercase">Expectancy</p>
+                <p id="stat-expectancy" class="text-xl font-bold text-yellow-400 mt-0.5">0</p>
+            </div>
+        </div>
+
+        <!-- Chart Section Mobile -->
+        <div class="bg-gray-900 p-3.5 rounded-xl border border-gray-800">
+            <h2 class="text-xs font-bold text-gray-400 mb-2 uppercase tracking-wide">Tăng trưởng R Lũy Kế</h2>
+            <div class="h-44 relative">
+                <canvas id="rChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Trades Section (Card Layout for Mobile) -->
+        <div class="space-y-3">
+            <div class="flex justify-between items-center px-1">
+                <h2 class="font-bold text-xs uppercase tracking-wider text-gray-300">Lịch sử lệnh & Chấm điểm</h2>
+                <span class="text-[10px] text-gray-500">Tự cập nhật 5s</span>
+            </div>
+
+            <!-- Trade Cards List Container -->
+            <div id="trade-cards-container" class="space-y-3">
+                <!-- Cards render tự động qua JS -->
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let rChartInstance = null;
+        // Đổi đường dẫn IP này thành IP máy tính hoặc domain API cloud của bạn
+        const API_URL = "http://127.0.0.1:8000"; 
+
+        async function fetchDashboardData() {
+            try {
+                const statsRes = await fetch(`${API_URL}/api/stats`);
+                const stats = await statsRes.json();
+                
+                document.getElementById('stat-total').innerText = stats.total;
+                document.getElementById('stat-winrate').innerText = stats.win_rate + '%';
+                document.getElementById('stat-totalr').innerText = stats.total_r + ' R';
+                document.getElementById('stat-expectancy').innerText = stats.expectancy;
+
+                updateChart(stats.labels, stats.r_history);
+
+                const tradesRes = await fetch(`${API_URL}/api/trades`);
+                const trades = await tradesRes.json();
+                
+                const container = document.getElementById('trade-cards-container');
+                container.innerHTML = trades.map(t => `
+                    <div class="bg-gray-900 border border-gray-800 rounded-xl p-3.5 space-y-3 shadow-md">
+                        <!-- Top Info -->
+                        <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs text-gray-400">#${t.ticket}</span>
+                                <span class="font-bold text-sm text-yellow-400">${t.symbol}</span>
+                                <span class="text-xs font-bold ${t.direction === 'Mua' ? 'text-green-400' : 'text-red-400'}">${t.direction}</span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.result === 'Thắng' ? 'bg-green-950 text-green-400 border border-green-800' : 'bg-red-950 text-red-400 border border-red-800'}">
+                                ${t.result} (${t.r_actual} R)
+                            </span>
+                        </div>
+
+                        <!-- Price Info -->
+                        <div class="grid grid-cols-2 text-[11px] text-gray-400 gap-1 bg-gray-950/50 p-2 rounded-lg">
+                            <div>Vào: <b class="text-gray-200">${t.open_price}</b></div>
+                            <div>Thoát: <b class="text-gray-200">${t.close_price}</b></div>
+                            <div>Lợi nhuận: <b class="${t.profit >= 0 ? 'text-green-400' : 'text-red-400'}">${t.profit} $</b></div>
+                            <div>Giờ: <b class="text-gray-300">${t.close_time.split(' ')[1] || t.close_time}</b></div>
+                        </div>
+
+                        <!-- Touch Review Inputs -->
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label class="text-[10px] text-gray-400 block mb-1">Checklist?</label>
+                                <select id="chk_${t.id}" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-white text-xs">
+                                    <option value="Có" ${t.checklist === 'Có' ? 'selected' : ''}>Đúng chuẩn</option>
+                                    <option value="Không" ${t.checklist === 'Không' ? 'selected' : ''}>Sai luật</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-gray-400 block mb-1">Tâm lý vào lệnh</label>
+                                <select id="psy_${t.id}" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-white text-xs">
+                                    <option value="Bình tĩnh" ${t.psychology === 'Bình tĩnh' ? 'selected' : ''}>Bình tĩnh</option>
+                                    <option value="FOMO" ${t.psychology === 'FOMO' ? 'selected' : ''}>FOMO</option>
+                                    <option value="Cay cú" ${t.psychology === 'Cay cú' ? 'selected' : ''}>Cay cú</option>
+                                    <option value="Sợ hãi" ${t.psychology === 'Sợ hãi' ? 'selected' : ''}>Sợ hãi</option>
+                                </select>
+                            </div>
+                            <div class="col-span-2">
+                                <label class="text-[10px] text-gray-400 block mb-1">Lý do phá luật / Ghi chú</label>
+                                <input type="text" id="not_${t.id}" value="${t.notes || t.break_reason || ''}" placeholder="Nhập ghi chú ngắn..." class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-white text-xs">
+                            </div>
+                        </div>
+
+                        <!-- Save Button -->
+                        <button onclick="saveTrade(${t.id})" class="w-full bg-blue-600 active:bg-blue-700 text-white py-2 rounded-lg text-xs font-bold transition shadow">
+                            Lưu Đánh Giá Lệnh
+                        </button>
+                    </div>
+                `).join('');
+
+            } catch (err) {
+                console.error("Lỗi API:", err);
+            }
+        }
+
+        async function saveTrade(id) {
+            const data = {
+                checklist: document.getElementById(`chk_${id}`).value,
+                break_reason: document.getElementById(`not_${id}`).value,
+                psychology: document.getElementById(`psy_${id}`).value,
+                notes: document.getElementById(`not_${id}`).value
+            };
+
+            const res = await fetch(`${API_URL}/api/trade/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if(res.ok) {
+                alert(`Đã lưu lệnh #${id}!`);
+                fetchDashboardData();
+            }
+        }
+
+        function updateChart(labels, data) {
+            const ctx = document.getElementById('rChart').getContext('2d');
+            if (rChartInstance) {
+                rChartInstance.data.labels = labels;
+                rChartInstance.data.datasets[0].data = data;
+                rChartInstance.update();
+                return;
+            }
+
+            rChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'R Lũy Kế',
+                        data: data,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                        borderWidth: 2,
+                        fill: true,
+                        pointRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#1f2937' }, ticks: { font: { size: 9 } } },
+                        y: { grid: { color: '#1f2937' }, ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+
+        fetchDashboardData();
+        setInterval(fetchDashboardData, 5000);
+    </script>
+</body>
+</html>
