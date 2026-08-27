@@ -21,7 +21,7 @@
             </div>
         </div>
 
-        <!-- Metrics Cards (2x2 Grid) -->
+        <!-- Metrics Cards -->
         <div class="grid grid-cols-2 gap-2.5">
             <div class="bg-gray-900 p-3 rounded-xl border border-gray-800">
                 <p class="text-gray-400 text-[10px] font-medium uppercase">Tổng số lệnh</p>
@@ -49,14 +49,13 @@
             </div>
         </div>
 
-        <!-- Trades Section (Card Layout for Mobile) -->
+        <!-- Trades Section -->
         <div class="space-y-3">
             <div class="flex justify-between items-center px-1">
                 <h2 class="font-bold text-xs uppercase tracking-wider text-gray-300">Lịch sử lệnh & Chấm điểm</h2>
                 <span class="text-[10px] text-gray-500">Tự cập nhật 5s</span>
             </div>
 
-            <!-- Trade Cards List Container -->
             <div id="trade-cards-container" class="space-y-3">
                 <!-- Cards render tự động qua JS -->
             </div>
@@ -66,8 +65,8 @@
 
     <script>
         let rChartInstance = null;
-        // Đổi đường dẫn IP này thành IP máy tính hoặc domain API cloud của bạn
-        const API_URL = "http://127.0.0.1:8000"; 
+        // Điền URL Ngrok hoặc Render API của bạn vào đây
+        const API_URL = "https://xxxx.ngrok-free.app"; 
 
         async function fetchDashboardData() {
             try {
@@ -87,7 +86,6 @@
                 const container = document.getElementById('trade-cards-container');
                 container.innerHTML = trades.map(t => `
                     <div class="bg-gray-900 border border-gray-800 rounded-xl p-3.5 space-y-3 shadow-md">
-                        <!-- Top Info -->
                         <div class="flex justify-between items-center border-b border-gray-800 pb-2">
                             <div class="flex items-center gap-2">
                                 <span class="font-mono text-xs text-gray-400">#${t.ticket}</span>
@@ -99,7 +97,6 @@
                             </span>
                         </div>
 
-                        <!-- Price Info -->
                         <div class="grid grid-cols-2 text-[11px] text-gray-400 gap-1 bg-gray-950/50 p-2 rounded-lg">
                             <div>Vào: <b class="text-gray-200">${t.open_price}</b></div>
                             <div>Thoát: <b class="text-gray-200">${t.close_price}</b></div>
@@ -107,7 +104,6 @@
                             <div>Giờ: <b class="text-gray-300">${t.close_time.split(' ')[1] || t.close_time}</b></div>
                         </div>
 
-                        <!-- Touch Review Inputs -->
                         <div class="grid grid-cols-2 gap-2 text-xs">
                             <div>
                                 <label class="text-[10px] text-gray-400 block mb-1">Checklist?</label>
@@ -127,11 +123,10 @@
                             </div>
                             <div class="col-span-2">
                                 <label class="text-[10px] text-gray-400 block mb-1">Lý do phá luật / Ghi chú</label>
-                                <input type="text" id="not_${t.id}" value="${t.notes || t.break_reason || ''}" placeholder="Nhập ghi chú ngắn..." class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-white text-xs">
+                                <input type="text" id="not_${t.id}" value="${t.notes || t.break_reason || ''}" placeholder="Nhập ghi chú..." class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2 text-white text-xs">
                             </div>
                         </div>
 
-                        <!-- Save Button -->
                         <button onclick="saveTrade(${t.id})" class="w-full bg-blue-600 active:bg-blue-700 text-white py-2 rounded-lg text-xs font-bold transition shadow">
                             Lưu Đánh Giá Lệnh
                         </button>
@@ -139,7 +134,7 @@
                 `).join('');
 
             } catch (err) {
-                console.error("Lỗi API:", err);
+                console.error("Lỗi kết nối API:", err);
             }
         }
 
@@ -158,7 +153,7 @@
             });
 
             if(res.ok) {
-                alert(`Đã lưu lệnh #${id}!`);
+                alert(`Đã lưu thành công lệnh #${id}!`);
                 fetchDashboardData();
             }
         }
@@ -203,3 +198,4 @@
     </script>
 </body>
 </html>
+
